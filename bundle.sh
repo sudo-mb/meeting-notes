@@ -17,4 +17,9 @@ find "$BIN" -maxdepth 1 -name '*.bundle' -exec cp -R {} "$APP/Contents/Resources
 # SIGN_ID: a stable certificate keeps granted permissions across rebuilds; "-" is ad-hoc.
 codesign --force --deep --sign "${SIGN_ID:--}" --identifier com.mb.MeetingNotes "$APP"
 echo "Built $APP"
-echo "Run: open $APP"
+
+# Raycast and Spotlight only index the Applications folders.
+mkdir -p "$HOME/Applications"
+pkill -x MeetingNotes || true
+rsync -a --delete "$APP/" "$HOME/Applications/MeetingNotes.app/"
+echo "Installed ~/Applications/MeetingNotes.app"

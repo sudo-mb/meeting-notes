@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MenuContent: View {
     @EnvironmentObject var state: AppState
-    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         if let since = state.recordingSince {
@@ -16,14 +15,10 @@ struct MenuContent: View {
         ForEach(state.meetings.prefix(5)) { m in
             Button("\(m.title)  ·  \(label(m.status))") {
                 state.selection = m.id
-                openWindow(id: "main")
-                NSApp.activate(ignoringOtherApps: true)
+                MainWindow.show()
             }
         }
-        Button("Open meetings") {
-            openWindow(id: "main")
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        Button("Open meetings") { MainWindow.show() }
         Divider()
         Button("Quit") { NSApplication.shared.terminate(nil) }
     }

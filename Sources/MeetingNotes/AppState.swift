@@ -4,6 +4,8 @@ import UserNotifications
 
 @MainActor
 final class AppState: ObservableObject {
+    static let shared = AppState()
+
     @Published var meetings: [Meeting] = Store.loadAll()
     @Published var recordingSince: Date?
     @Published var selection: UUID?
