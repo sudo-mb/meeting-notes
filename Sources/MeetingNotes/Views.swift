@@ -1,0 +1,129 @@
+import SwiftUI
+
+struct MenuContent: View {
+    @EnvironmentObject var state: AppState
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        if let since = state.recordingSince {
+            Text("Recording since \(since.formatted(date: .omitted, time: .shortened))")
+            Button("Stop and process") { Task { await state.stopRecording() } }
+        } else {
+            Text("Listening for Zoom, Meet, Teams…")
+            Button("Start recording now") { Task { await state.startRecording() } }
+        }
+        Divider()
+        ForEach(state.meetings.prefix(5)) { m in
+            Button("\(m.title)  ·  \(label(m.status))") {
+                state.selection = m.id
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+        Button("Open meetings") {
+            openWindow(id: "main")
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        Divider()
+        Button("Quit") { NSApplication.shared.terminate(nil) }
+    }
+
+    private func label(_ s: MeetingStatus) -> String {
+        switch s {
+        case .recording: "recording"
+        case .transcribing: "transcribing"
+        case .analyzing: "analysing"
+        case .reminding: "adding reminders"
+        case .done: "done"
+        case .failed: "failed"
+        }
+    }
+}
+
+struct MeetingsWindow: View {
+    @EnvironmentObject var state: AppState
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $state.selection) {
+                ForEach(state.meetings) { m in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(m.title).lineLimit(1)
+                        Text("\(m.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(m.status.rawValue)")
+                            .font(.caption).foregroundStyle(m.status == .failed ? .red : .secondary)
+                    }
+                    .tag(m.id)
+                    .contextMenu { Button("Delete", role: .destructive) { state.delete(m.id) } }
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 220, ideal: 260)
+        } detail: {
+            if let id = state.selection, let m = state.meetings.first(where: { $0.id == id }) {
+                MeetingDetail(meeting: m)
+            } else {
+                Text("Select a meeting").foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct MeetingDetail: View {
+    @EnvironmentObject var state: AppState
+    let meeting: Meeting
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(meeting.title).font(.title2.bold())
+
+                if let err = meeting.error {
+                    Text(err).foregroundStyle(.red).textSelection(.enabled)
+                }
+                if meeting.status == .failed || meeting.status == .done {
+                    Button(meeting.status == .failed ? "Retry" : "Re-run analysis") {
+                        Task { await state.process(meeting.id) }
+                    }
+                } else {
+                    ProgressView(meeting.status.rawValue.capitalized + "…")
+                }
+
+                if !meeting.summary.isEmpty {
+                    Text("Summary").font(.headline)
+                    Text(meeting.summary).textSelection(.enabled)
+                }
+
+                if !meeting.actionables.isEmpty {
+                    Text("Actionables").font(.headline)
+                    ForEach(meeting.actionables) { a in
+                        HStack(alignment: .top) {
+                            Button { state.toggle(meeting.id, a.id) } label: {
+                                Image(systemName: a.done ? "checkmark.circle.fill" : "circle")
+                            }.buttonStyle(.plain)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.task).strikethrough(a.done)
+                                Text(detail(a)).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+
+                if !meeting.transcript.isEmpty {
+                    DisclosureGroup("Transcript") {
+                        Text(meeting.transcript).font(.callout).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func detail(_ a: Actionable) -> String {
+        var parts: [String] = []
+        parts.append(a.mine ? "Yours" : (a.owner ?? "Someone else"))
+        if let d = a.due { parts.append("due " + d.formatted(date: .abbreviated, time: .shortened)) }
+        if a.reminderID != nil { parts.append("reminder set") }
+        return parts.joined(separator: " · ")
+    }
+}
