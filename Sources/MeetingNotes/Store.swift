@@ -64,9 +64,9 @@ enum Settings {
         return NSFullUserName().split(separator: " ").first.map(String.init) ?? "me"
     }
     static var claudeModel: String { UserDefaults.standard.string(forKey: "claudeModel") ?? "sonnet" }
-    /// Full large-v3 for the best Hindi-English switching; set the turbo 632MB variant for speed.
+    /// Turbo large-v3: several times faster than full large-v3; set "large-v3-v20240930" for the slower full model.
     static var whisperModel: String {
-        UserDefaults.standard.string(forKey: "whisperModel") ?? "large-v3-v20240930"
+        UserDefaults.standard.string(forKey: "whisperModel") ?? "large-v3-v20240930_turbo_632MB"
     }
     /// ISO code forced on Whisper ("hi" keeps Hinglish); "auto" lets Whisper detect per file.
     static var whisperLanguage: String? {
