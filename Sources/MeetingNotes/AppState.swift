@@ -100,6 +100,8 @@ final class AppState: ObservableObject {
 
     func stopRecording() async {
         guard var m = current, let capture else { return }
+        // A stopped recording must not restart while the same call still holds the mic.
+        startBlocked = true
         self.capture = nil
         current = nil
         recordingSince = nil

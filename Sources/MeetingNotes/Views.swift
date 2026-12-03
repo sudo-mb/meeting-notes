@@ -41,6 +41,22 @@ struct MeetingsWindow: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack {
+                if let since = state.recordingSince {
+                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
+                    Text("Recording since \(since.formatted(date: .omitted, time: .shortened))")
+                    Spacer()
+                    Button("Stop") { Task { await state.stopRecording() } }
+                        .keyboardShortcut(".", modifiers: .command)
+                } else {
+                    Image(systemName: "waveform").foregroundStyle(.secondary)
+                    Text("Listening for meetings").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Start recording") { Task { await state.startRecording() } }
+                }
+            }
+            .padding(8)
+            .background(Color.secondary.opacity(0.12))
             if let err = state.startError {
                 Text(err).font(.callout).padding(8).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.red.opacity(0.18))
@@ -91,6 +107,9 @@ struct MeetingDetail: View {
                     }
                 } else {
                     ProgressView(meeting.status.rawValue.capitalized + "…")
+                    if meeting.status == .recording {
+                        Button("Stop recording") { Task { await state.stopRecording() } }
+                    }
                 }
 
                 if !meeting.summary.isEmpty {
