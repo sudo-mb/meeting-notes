@@ -31,10 +31,21 @@ final class AppState: ObservableObject {
         meetings.removeAll { m in staleStarts.contains { $0.id == m.id } }
 
         // A crash mid-run leaves work half done; mark it so the UI offers a retry.
-        for i in meetings.indices where [.recording, .transcribing, .analyzing, .reminding].contains(meetings[i].status) {
-            meetings[i].status = .failed
-            meetings[i].error = "Interrupted. Retry to continue."
-            Store.save(meetings[i])
+        // Audio of an interrupted recording was never finalized; later stages resume on their own.
+        var resume: [UUID] = []
+        for i in meetings.indices {
+            switch meetings[i].status {
+            case .recording:
+                meetings[i].status = .failed
+                meetings[i].error = "Recording was interrupted."
+                Store.save(meetings[i])
+            case .transcribing, .analyzing, .reminding:
+                resume.append(meetings[i].id)
+            default: break
+            }
+        }
+        if !resume.isEmpty {
+            Task { for id in resume { await process(id) } }
         }
         timer = Timer.scheduledTimer(withTimeInterval: tick, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.poll() }

@@ -64,7 +64,10 @@ enum Settings {
         return NSFullUserName().split(separator: " ").first.map(String.init) ?? "me"
     }
     static var claudeModel: String { UserDefaults.standard.string(forKey: "claudeModel") ?? "sonnet" }
-    static var whisperModel: String? { UserDefaults.standard.string(forKey: "whisperModel") }
+    /// The turbo large-v3 is several times faster than full large-v3 at close accuracy.
+    static var whisperModel: String {
+        UserDefaults.standard.string(forKey: "whisperModel") ?? "large-v3-v20240930_turbo_632MB"
+    }
     static var claudePath: String? { UserDefaults.standard.string(forKey: "claudePath") }
     /// Seconds of mic silence from meeting apps before a recording ends.
     static var quietSeconds: Int { UserDefaults.standard.object(forKey: "quietSeconds") as? Int ?? 90 }
