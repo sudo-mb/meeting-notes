@@ -8,6 +8,7 @@ struct MenuContent: View {
             Text("Recording since \(since.formatted(date: .omitted, time: .shortened))")
             Button("Stop and process") { Task { await state.stopRecording() } }
         } else {
+            if state.startError != nil { Text("⚠️ Last recording failed: permissions") }
             Text("Listening for Zoom, Meet, Teams…")
             Button("Start recording now") { Task { await state.startRecording() } }
         }
@@ -39,6 +40,16 @@ struct MeetingsWindow: View {
     @EnvironmentObject var state: AppState
 
     var body: some View {
+        VStack(spacing: 0) {
+            if let err = state.startError {
+                Text(err).font(.callout).padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.red.opacity(0.18))
+            }
+            split
+        }
+    }
+
+    private var split: some View {
         NavigationSplitView {
             List(selection: $state.selection) {
                 ForEach(state.meetings) { m in

@@ -67,5 +67,5 @@ enum Settings {
     static var whisperModel: String? { UserDefaults.standard.string(forKey: "whisperModel") }
     static var claudePath: String? { UserDefaults.standard.string(forKey: "claudePath") }
     /// Seconds of mic silence from meeting apps before a recording ends.
-    static var quietSeconds: Int { UserDefaults.standard.object(forKey: "quietSeconds") as? Int ?? 25 }
+    static var quietSeconds: Int { UserDefaults.standard.object(forKey: "quietSeconds") as? Int ?? 90 }
 }

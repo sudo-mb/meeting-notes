@@ -13,6 +13,9 @@ final class AppState: ObservableObject {
     private var capture: CaptureSession?
     private var current: Meeting?
     private var timer: Timer?
+    @Published var startError: String?
+    /// Set after a failed auto-start so the same ongoing call is not retried every few seconds.
+    private var startBlocked = false
     private var seenInARow = 0
     private var quietTicks = 0
     private let tick: TimeInterval = 3
@@ -20,6 +23,13 @@ final class AppState: ObservableObject {
     var isRecording: Bool { recordingSince != nil }
 
     init() {
+        // Earlier builds saved one failed entry per start attempt; those hold no audio worth keeping.
+        let staleStarts = meetings.filter {
+            $0.status == .failed && $0.transcript.isEmpty && ($0.error ?? "").hasPrefix("Could not start recording")
+        }
+        staleStarts.forEach { Store.delete($0) }
+        meetings.removeAll { m in staleStarts.contains { $0.id == m.id } }
+
         // A crash mid-run leaves work half done; mark it so the UI offers a retry.
         for i in meetings.indices where [.recording, .transcribing, .analyzing, .reminding].contains(meetings[i].status) {
             meetings[i].status = .failed
@@ -47,7 +57,8 @@ final class AppState: ObservableObject {
             quietTicks = users.isEmpty ? quietTicks + 1 : 0
             if Double(quietTicks) * tick >= Double(Settings.quietSeconds) { Task { await stopRecording() } }
         } else {
-            seenInARow = users.isEmpty ? 0 : seenInARow + 1
+            if users.isEmpty { startBlocked = false }
+            seenInARow = (users.isEmpty || startBlocked) ? 0 : seenInARow + 1
             if seenInARow >= 2 {
                 seenInARow = 0
                 let apps = Array(Set(users.compactMap { MeetingDetector.appName(for: $0.bundleID) })).sorted()
@@ -70,13 +81,15 @@ final class AppState: ObservableObject {
             try await session.start()
             capture = session
         } catch {
-            m.status = .failed
-            m.error = "Could not start recording: \(error.localizedDescription). Check Screen Recording and Microphone permissions."
-            meetings.insert(m, at: 0)
-            Store.save(m)
-            notify("Recording failed", m.error ?? "")
+            // No meeting entry: nothing was recorded. Surface it once and wait for the call to end.
+            Store.delete(m)
+            startBlocked = true
+            let msg = "Could not start recording (\(error.localizedDescription)). Allow Meeting Notes under System Settings > Privacy & Security > Screen & System Audio Recording and Microphone, then reopen the app."
+            startError = msg
+            notify("Recording failed", msg)
             return
         }
+        startError = nil
         current = m
         recordingSince = now
         quietTicks = 0
