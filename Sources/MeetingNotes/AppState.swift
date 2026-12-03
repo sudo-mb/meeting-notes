@@ -178,6 +178,15 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Runs transcription again from the saved audio, e.g. after changing the Whisper model or language.
+    func retranscribe(_ id: UUID) async {
+        guard let i = meetings.firstIndex(where: { $0.id == id }) else { return }
+        meetings[i].transcript = ""
+        meetings[i].actionables.removeAll { $0.reminderID == nil }
+        Store.save(meetings[i])
+        await process(id)
+    }
+
     func toggle(_ meetingID: UUID, _ itemID: UUID) {
         guard var m = meetings.first(where: { $0.id == meetingID }),
               let i = m.actionables.firstIndex(where: { $0.id == itemID }) else { return }

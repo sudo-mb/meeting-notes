@@ -64,9 +64,14 @@ enum Settings {
         return NSFullUserName().split(separator: " ").first.map(String.init) ?? "me"
     }
     static var claudeModel: String { UserDefaults.standard.string(forKey: "claudeModel") ?? "sonnet" }
-    /// The turbo large-v3 is several times faster than full large-v3 at close accuracy.
+    /// Full large-v3 for the best Hindi-English switching; set the turbo 632MB variant for speed.
     static var whisperModel: String {
-        UserDefaults.standard.string(forKey: "whisperModel") ?? "large-v3-v20240930_turbo_632MB"
+        UserDefaults.standard.string(forKey: "whisperModel") ?? "large-v3-v20240930"
+    }
+    /// ISO code forced on Whisper ("hi" keeps Hinglish); "auto" lets Whisper detect per file.
+    static var whisperLanguage: String? {
+        let v = UserDefaults.standard.string(forKey: "whisperLanguage") ?? "hi"
+        return v == "auto" ? nil : v
     }
     static var claudePath: String? { UserDefaults.standard.string(forKey: "claudePath") }
     /// Seconds of mic silence from meeting apps before a recording ends.

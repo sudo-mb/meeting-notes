@@ -21,7 +21,16 @@ actor Transcriber {
 
         for (url, who) in [(you, "You"), (others, "Others")] {
             guard FileManager.default.fileExists(atPath: url.path) else { continue }
-            let options = DecodingOptions(chunkingStrategy: .vad)
+            // Auto-detect picked English for Hinglish speech and Whisper then translated the Hindi.
+            // Forcing Hindi plus a romanized Hinglish prompt keeps both languages as spoken.
+            let lang = Settings.whisperLanguage
+            var prompt: [Int]?
+            if lang != nil, let tok = pipe.tokenizer {
+                prompt = tok.encode(text: " " + Self.hinglishPrompt).filter { $0 < tok.specialTokens.specialTokenBegin }
+            }
+            let options = DecodingOptions(task: .transcribe, language: lang, usePrefillPrompt: true,
+                                          detectLanguage: lang == nil, promptTokens: prompt,
+                                          chunkingStrategy: .vad)
             let results = try await pipe.transcribe(audioPath: url.path, decodeOptions: options)
             for r in results {
                 for seg in r.segments {
@@ -36,6 +45,10 @@ actor Transcriber {
             return String(format: "[%02d:%02d] %@: %@", s / 60, s % 60, l.who, l.text)
         }.joined(separator: "\n")
     }
+
+    private static let hinglishPrompt =
+        "Haan bhai, meeting ke baad main woh document send kar dunga. Theek hai, deadline kal tak ki hai na? "
+        + "Okay, let's start the standup. Mujhe lagta hai ki hume API ka review pehle karna chahiye."
 
     private static func clean(_ s: String) -> String {
         s.replacingOccurrences(of: "<\\|[^|]*\\|>", with: "", options: .regularExpression)

@@ -102,8 +102,13 @@ struct MeetingDetail: View {
                     Text(err).foregroundStyle(.red).textSelection(.enabled)
                 }
                 if meeting.status == .failed || meeting.status == .done {
-                    Button(meeting.status == .failed ? "Retry" : "Re-run analysis") {
-                        Task { await state.process(meeting.id) }
+                    HStack {
+                        Button(meeting.status == .failed ? "Retry" : "Re-run analysis") {
+                            Task { await state.process(meeting.id) }
+                        }
+                        if FileManager.default.fileExists(atPath: Store.file(meeting, "others.wav").path) {
+                            Button("Re-transcribe audio") { Task { await state.retranscribe(meeting.id) } }
+                        }
                     }
                 } else {
                     ProgressView(meeting.status.rawValue.capitalized + "…")

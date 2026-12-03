@@ -14,9 +14,20 @@ final class PCMFileWriter {
                                commonFormat: .pcmFormatFloat32, interleaved: false)
     }
 
-    func write(_ buf: AVAudioPCMBuffer) {
+    func write(_ input: AVAudioPCMBuffer) {
         lock.lock(); defer { lock.unlock() }
         guard let file else { return }
+        var buf = input
+        // Voice processing can deliver several channels; keep the first (the cleaned mic signal).
+        if input.format.channelCount > 1, let ch = input.floatChannelData,
+           let monoFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: input.format.sampleRate,
+                                       channels: 1, interleaved: false),
+           let mono = AVAudioPCMBuffer(pcmFormat: monoFmt, frameCapacity: input.frameLength),
+           let dst = mono.floatChannelData {
+            memcpy(dst[0], ch[0], Int(input.frameLength) * MemoryLayout<Float>.size)
+            mono.frameLength = input.frameLength
+            buf = mono
+        }
         if converter == nil || converter!.inputFormat != buf.format {
             converter = AVAudioConverter(from: buf.format, to: outFormat)
         }
@@ -89,6 +100,10 @@ final class CaptureSession: NSObject, SCStreamOutput, SCStreamDelegate {
         stream = s
 
         let input = engine.inputNode
+        // Echo cancellation: without it the mic re-records the other side from your speakers.
+        try? input.setVoiceProcessingEnabled(true)
+        input.voiceProcessingOtherAudioDuckingConfiguration =
+            AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
         input.installTap(onBus: 0, bufferSize: 4096, format: nil) { [youWriter] buf, _ in
             youWriter.write(buf)
         }
